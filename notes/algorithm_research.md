@@ -67,7 +67,7 @@ flowchart LR
 - Get an average envelope estimation, by adding the difference of your current raw signal sample and the previous envelope estimation, multiplied by a small `ALPHA` value, representing the influence of each data point on the average: 
 	```cpp
 	int32_t relative = abs(result->raw - baseline);
-    raw_envelope += ALPHA * (relative - raw_envelope);
+ 	raw_envelope += ALPHA * (relative - raw_envelope);
 	```
 	- The smaller `ALPHA` gets, the more blanket-of-snow-like the envelope estimation behaves
 	- This is essentially a software low-pass filter, which smooths out small hiccups in the sample signal with a small `ALPHA` decreasing the contribution of each change when compared to the average
