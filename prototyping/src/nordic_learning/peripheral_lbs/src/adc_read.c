@@ -66,9 +66,9 @@ int app_adc_read(struct adc_result *result)
     return adc_raw_to_millivolts_dt(&adc_channel, &result->mv);
 }
 
-int get_enveloped_value(struct adc_result *result, int32_t baseline)
+int get_enveloped_value(struct adc_result *result, int32_t baseline, int32_t baseline_samples)
 {
-    if (baseline <= MINIMUM_EMG_BASELINE_SAMPLES)
+    if (baseline_samples <= MINIMUM_EMG_BASELINE_SAMPLES)
     {
         LOG_ERR("Insufficient baseline find samples (%d)", baseline);
         return -EINVAL;

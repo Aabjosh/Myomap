@@ -46,6 +46,7 @@ LOG_MODULE_REGISTER(app, LOG_LEVEL_INF);
 static bool app_button_state;
 static struct k_work adv_work;
 static int32_t raw_emg_baseline = 0;
+static int32_t raw_emg_baseline_samples = 500;
 
 static const struct bt_data ad[] = {
 	BT_DATA_BYTES(BT_DATA_FLAGS, (BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR)),
@@ -222,14 +223,13 @@ static int init_button(void)
 static void get_raw_emg_baseline(struct adc_result *res)
 {
 	int err;
-	int samples = 500;
-	for (int i = 0; i < samples; i++)
+	for (int i = 0; i < raw_emg_baseline_samples; i++)
 	{
 		err = app_adc_read(res);
 		if (err)
 		{
 			LOG_ERR("ADC read failed (%d)", err);
-			samples -= 1;
+			raw_emg_baseline_samples -= 1;
 			continue;
 		}
 
@@ -238,13 +238,13 @@ static void get_raw_emg_baseline(struct adc_result *res)
 		k_sleep(K_MSEC(1));
 	}
 
-	if (samples < MINIMUM_EMG_BASELINE_SAMPLES)
+	if (raw_emg_baseline_samples < MINIMUM_EMG_BASELINE_SAMPLES)
 	{
 		LOG_ERR("failed to get valid baseline...");
 		return;
 	}
 
-	raw_emg_baseline = raw_emg_baseline / samples;
+	raw_emg_baseline = raw_emg_baseline / raw_emg_baseline_samples;
 }
 
 int main(void)
@@ -329,7 +329,7 @@ int main(void)
 			continue;
 		}
 
-		err = get_enveloped_value(&result, raw_emg_baseline);
+		err = get_enveloped_value(&result, raw_emg_baseline, raw_emg_baseline_samples);
 		if (err)
 		{
 			LOG_ERR("ADC envelope failed (%d)", err);
