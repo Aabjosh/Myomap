@@ -105,8 +105,8 @@ flowchart LR
 - Get a RMS calculation to nudge the average sample mean squared, by adding the difference between the current sample squared, and the sample mean squared. Multiply this by a small `ALPHA` value, representing the influence of each data point on the average:
 	```cpp
 	float sample = (float)(result->raw - baseline);
-    envelope_mean_squared += ALPHA * ((sample * sample) - envelope_mean_squared);    
-    float rms_envelope = sqrtf(envelope_mean_squared);
+ 	envelope_mean_squared += ALPHA * ((sample * sample) - envelope_mean_squared);    
+	float rms_envelope = sqrtf(envelope_mean_squared);
 	```
 	- The smaller `ALPHA` gets, the more blanket-of-snow-like the envelope estimation behaves
 	- This is essentially a software low-pass filter, which smooths out small hiccups in the sample signal with a small `ALPHA` decreasing the contribution of each change when compared to the average
