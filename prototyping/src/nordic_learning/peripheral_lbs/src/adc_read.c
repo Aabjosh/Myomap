@@ -1,6 +1,7 @@
 #include <zephyr/drivers/adc.h>
 #include <errno.h>
 #include <stdlib.h>
+#include <math.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/logging/log.h>
 
@@ -10,7 +11,7 @@ LOG_MODULE_REGISTER(app_adc, LOG_LEVEL_INF);
 
 static const struct adc_dt_spec adc_channel = ADC_DT_SPEC_GET(DT_PATH(zephyr_user));
 static bool m_emg_hi = false;
-static float raw_envelope = 0;
+static float envelope_mean_squared = 0;
 int16_t buf = 0;
 
 // Blueprint of how to save the data from the adc
@@ -70,20 +71,20 @@ int get_enveloped_value(struct adc_result *result, int32_t baseline)
     if (baseline <= MINIMUM_EMG_BASELINE_SAMPLES)
     {
         LOG_ERR("Insufficient baseline find samples (%d)", baseline);
-        return 1;
+        return -EINVAL;
     }
+    float sample = (float)(result->raw - baseline);
+    envelope_mean_squared += ALPHA * ((sample * sample) - envelope_mean_squared);     // low-pass RMS
+    float rms_envelope = sqrtf(envelope_mean_squared);
 
-    int32_t relative = abs(result->raw - baseline); // abs
-    raw_envelope += ALPHA * (relative - raw_envelope);     // low-pass (exponential moving avg)
+    LOG_INF("ENVELOPE: %d", (int)rms_envelope);
 
-    LOG_INF("ENVELOPE: %d", (int)raw_envelope);
-
-    if (m_emg_hi && raw_envelope < EMG_LO_RAW)
+    if (m_emg_hi && rms_envelope < EMG_LO_RAW)
     {
         m_emg_hi = false;
     }
 
-    if (!m_emg_hi && raw_envelope > EMG_HI_RAW)
+    if (!m_emg_hi && rms_envelope > EMG_HI_RAW)
     {
         m_emg_hi = true;
     }
