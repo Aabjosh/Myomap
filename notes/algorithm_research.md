@@ -1,10 +1,10 @@
 # ALGORITHM RESEARCH
-Discussions about my approaches to getting reliable EMG readings from my circuit. This was tested qualitatively using an LED which would trigger at the "high" state for each method - when I flexed my bicep.
+Discussions about my approaches to getting reliable EMG readings from my circuit. This was tested qualitatively using an LED which would trigger at the "high" state for each method - when I flexed my bicep. Note that my `*.mmd` diagrams were made using Claude.
 
 ## Thresholding the Samples
 At first, I tried to apply a simple cutoff threshold to my amplified EMG signal circuit. Since I had a rough estimate of what voltage reading would result in a "high" signal on my oscilloscope, I tried to get a threshold for both low and high toggle ranges, with a buffer zone in between.
 
-An example graph (Claude):
+An example graph :
 ```mermaid
 %%{init: {"xyChart": {"xAxis": {"showLabel": false, "showTick": false}, "yAxis": {"showLabel": false, "showTick": false}}}}%%
 xychart-beta
@@ -31,7 +31,7 @@ To avoid the spiky behaviour causing flickers, I was introduced to the idea of *
 
 In processing the EMG signals, leveraging trends of the signal, like the envelope, could be a better indicator of when a muscle is generally tense versus generally relaxed, instead of sampling each individual crest and valley as states themselves. 
 
-An example graph (Claude):
+An example graph :
 ```mermaid
 %%{init: {"xyChart": {"xAxis": {"showLabel": false, "showTick": false}, "yAxis": {"showLabel": false, "showTick": false}}}}%%
 xychart-beta
@@ -59,7 +59,7 @@ flowchart LR
     E --> F[Envelope]
     F -->|next sample| D
 ```
-(Claude diagram, and it's advice for this)
+(Claude advice)
 
 - For a period of time at the beginning, collect samples every millisecond and then get an average of all the samples. This establishes a **baseline** for your EMG signal - the middle of the signal
 - **Rectify** every data point by taking its absolute value, meaning all values are positive and the magnitude of every measurement is considered
@@ -73,7 +73,7 @@ flowchart LR
 	- This is essentially a software low-pass filter, which smooths out small hiccups in the sample signal with a small `ALPHA` decreasing the contribution of each change when compared to the average
 	- As the muscle is tensed or relaxed, the `raw_envelope` catches up to the change in the average amplitude, thanks to the moving average calculation. This is what is used as the comparison for each "high" and "low" signal fence
 
-Graphically, here is a comparison of this method to the EMG data (Claude):
+Graphically, here is a comparison of this method to the EMG data :
 ```mermaid
 %%{init: {"xyChart": {"xAxis": {"showLabel": false, "showTick": false}, "yAxis": {"showLabel": false, "showTick": false}}}}%%
 xychart-beta
@@ -82,6 +82,45 @@ xychart-beta
     y-axis "Size of signal"
     line [300, 150, 420, 250, 380, 200, 450, 180, 350, 270, 1200, 3100, 1900, 4200, 2400, 3800, 1700, 4500, 2900, 3600, 2200, 4100, 2600, 3300, 1500, 800, 400, 300, 450, 200, 380, 250, 420, 160, 330, 280, 400, 220, 360, 240]
     line [300, 285, 299, 294, 302, 292, 308, 295, 301, 298, 388, 659, 783, 1125, 1252, 1507, 1526, 1824, 1931, 2098, 2109, 2308, 2337, 2433, 2340, 2186, 2007, 1837, 1698, 1548, 1431, 1313, 1224, 1118, 1039, 963, 907, 838, 790, 735]
+    line [2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200]
+    line [1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800]
 ```
 - **Spiky line:** rectified EMG samples (absolute value)
-- **Smooth line:** moving average with a small alpha. Very smooth, but it rises slowly during the flex and is still coming down well after the muscle relaxes
+- **Smoother line:** moving average with a small alpha. Very smooth, but it rises slowly during the flex and is still coming down well after the muscle relaxes
+- **Flat Lines:** upper and lower gates for "high" and "low" EMG signal recognition
+### Envelope Analysis: RMS Method
+Very similar to using exponential moving averages for getting a general signal envelope, **root mean squared** values for the change in average EMG wave samples work in the same ways.
+```mermaid
+flowchart LR
+    A[New EMG sample] --> B[Subtract baseline]
+    B --> C[Square the value]
+    C --> D[Find gap between squared sample and current squared average]
+    D --> E[Move squared average a small step toward squared sample]
+    E --> F[Take the root = Envelope]
+    E -->|next sample| D
+```
+- For a period of time at the beginning, collect samples every millisecond and then get an average of all the samples. This establishes a **baseline** for your EMG signal - the middle of the signal
+- **Square** each data sample, meaning all values are positive and the magnitude of each is considered is considered proportionally as this is a parabolic relationship
+- For every sample, **subract the baseline** calculated earlier to get relative measurements
+- Get a RMS calculation to nudge the average sample mean squared, by adding the difference between the current sample squared, and the sample mean squared. Multiply this by a small `ALPHA` value, representing the influence of each data point on the average
+	- The smaller `ALPHA` gets, the more blanket-of-snow-like the envelope estimation behaves
+	- This is essentially a software low-pass filter, which smooths out small hiccups in the sample signal with a small `ALPHA` decreasing the contribution of each change when compared to the average
+	- As the muscle is tensed or relaxed, the `rms_envelope` catches sudden increases in MUAPs faster, given the parabolic relationship with squared samples and their contribution to the average. 
+
+Below is another graph, this time showing the difference in the RMS enveloping vs. exponential moving averages:
+```mermaid
+%%{init: {"xyChart": {"xAxis": {"showLabel": false, "showTick": false}, "yAxis": {"showLabel": false, "showTick": false}}}}%%
+xychart-beta
+    title "Moving average vs RMS with a small alpha"
+    x-axis "Time: rest → flex → rest"
+    y-axis "Size of signal"
+    line [300, 150, 420, 250, 380, 200, 450, 180, 350, 270, 1200, 3100, 1900, 4200, 2400, 3800, 1700, 4500, 2900, 3600, 2200, 4100, 2600, 3300, 1500, 800, 400, 300, 450, 200, 380, 250, 420, 160, 330, 280, 400, 220, 360, 240]
+    line [300, 285, 299, 294, 302, 292, 308, 295, 301, 298, 388, 659, 783, 1125, 1252, 1507, 1526, 1824, 1931, 2098, 2109, 2308, 2337, 2433, 2340, 2186, 2007, 1837, 1698, 1548, 1431, 1313, 1224, 1118, 1039, 963, 907, 838, 790, 735]
+    line [300, 289, 304, 299, 308, 299, 318, 307, 311, 307, 479, 1080, 1188, 1742, 1818, 2102, 2066, 2422, 2474, 2608, 2571, 2762, 2746, 2806, 2704, 2578, 2449, 2325, 2210, 2098, 1994, 1893, 1801, 1709, 1625, 1544, 1470, 1397, 1330, 1264]
+    line [2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200, 2200]
+    line [1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800]
+```
+- Spiky line: rectified EMG samples (absolute value)
+- Lower smooth line: moving average with a small alpha. Very smooth, but it rises slowly during the flex and is still coming down well after the muscle relaxes
+- Upper smooth line: RMS envelope with the same alpha. Squaring makes big spikes count more, so it rises sooner and higher, and stays above the moving average as it decays
+- Flat lines: upper and lower gates for "high" and "low" EMG signal recognition
